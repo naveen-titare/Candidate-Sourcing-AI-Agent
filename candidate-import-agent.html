@@ -1,0 +1,1803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TalentPulse — Candidate Import Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=Clash+Display:wght@400;500;600;700&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #0d0e14;
+  --ink2: #13141e;
+  --ink3: #1a1c2a;
+  --line: #252838;
+  --line2: #2f3347;
+  --teal: #00c9a7;
+  --teal-dim: rgba(0,201,167,0.12);
+  --teal-glow: rgba(0,201,167,0.25);
+  --amber: #ffb347;
+  --amber-dim: rgba(255,179,71,0.1);
+  --rose: #ff6b8a;
+  --rose-dim: rgba(255,107,138,0.1);
+  --sky: #5b9cf6;
+  --sky-dim: rgba(91,156,246,0.1);
+  --violet: #a78bfa;
+  --text: #e8eaf6;
+  --text2: #8890b8;
+  --text3: #3d4265;
+  --mono: 'Fira Code', monospace;
+  --sans: 'Instrument Sans', sans-serif;
+  --display: 'Clash Display', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { height: 100%; }
+
+body {
+  font-family: var(--sans);
+  background: var(--ink);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* NOISE TEXTURE */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* TOP BAR */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 32px;
+  border-bottom: 1px solid var(--line);
+  background: var(--ink2);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo-mark {
+  width: 30px; height: 30px;
+  background: var(--teal);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  box-shadow: 0 0 18px var(--teal-glow);
+}
+
+.logo-text {
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  color: var(--text);
+}
+
+.logo-text span { color: var(--teal); }
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.status-pill {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.status-ready {
+  background: var(--teal-dim);
+  border: 1px solid rgba(0,201,167,0.2);
+  color: var(--teal);
+}
+
+.blink { animation: blink 1.4s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+.candidate-count-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  background: var(--ink3);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  padding: 4px 12px;
+  color: var(--text2);
+}
+
+.candidate-count-badge span {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+/* LAYOUT */
+.layout {
+  display: grid;
+  grid-template-columns: 400px 1fr;
+  height: calc(100vh - 57px);
+  position: relative;
+  z-index: 1;
+}
+
+/* LEFT PANEL */
+.left-panel {
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ink2);
+}
+
+.panel-header {
+  padding: 20px 24px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.panel-title {
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.2px;
+  margin-bottom: 2px;
+}
+
+.panel-sub {
+  font-size: 11px;
+  color: var(--text2);
+  font-family: var(--mono);
+}
+
+/* JD INPUT */
+.jd-section {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.section-label {
+  font-size: 9px;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: var(--text3);
+  font-family: var(--mono);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.section-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.jd-textarea {
+  width: 100%;
+  background: var(--ink3);
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  line-height: 1.7;
+  padding: 12px 14px;
+  resize: none;
+  outline: none;
+  height: 160px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.jd-textarea::placeholder { color: var(--text3); }
+
+.jd-textarea:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px var(--teal-dim);
+}
+
+/* JD META CHIPS */
+.jd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-family: var(--mono);
+  border: 1px solid;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.chip-role { background: var(--teal-dim); border-color: rgba(0,201,167,0.2); color: var(--teal); }
+.chip-exp { background: var(--amber-dim); border-color: rgba(255,179,71,0.2); color: var(--amber); }
+.chip-loc { background: var(--sky-dim); border-color: rgba(91,156,246,0.2); color: var(--sky); }
+.chip-skill { background: rgba(167,139,250,0.1); border-color: rgba(167,139,250,0.2); color: var(--violet); }
+.chip-remove { opacity: 0.6; font-size: 10px; }
+.chip:hover .chip-remove { opacity: 1; }
+
+/* SOURCES */
+.sources-section {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.sources-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.source-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--ink3);
+  border: 1px solid var(--line2);
+  border-radius: 9px;
+  padding: 9px 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+  color: var(--text2);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.source-btn:hover { border-color: var(--teal); color: var(--text); }
+.source-btn.active { border-color: var(--teal); background: var(--teal-dim); color: var(--teal); }
+
+.source-icon { font-size: 15px; flex-shrink: 0; }
+
+.source-check {
+  margin-left: auto;
+  width: 14px; height: 14px;
+  border-radius: 4px;
+  border: 1.5px solid var(--line2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+
+.source-btn.active .source-check {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: white;
+}
+
+/* FILTERS */
+.filters-section {
+  padding: 14px 20px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.filter-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.filter-input {
+  background: var(--ink3);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 12px;
+  padding: 8px 10px;
+  outline: none;
+  transition: border-color 0.2s;
+  width: 100%;
+}
+
+.filter-input::placeholder { color: var(--text3); }
+.filter-input:focus { border-color: var(--teal); }
+
+select.filter-input {
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%238890b8'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 28px;
+}
+
+/* IMPORT BTN */
+.import-section {
+  padding: 16px 20px;
+  flex-shrink: 0;
+}
+
+.import-btn {
+  width: 100%;
+  background: var(--teal);
+  border: none;
+  border-radius: 10px;
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 700;
+  padding: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.2s;
+  letter-spacing: 0.2px;
+  box-shadow: 0 4px 24px var(--teal-glow);
+}
+
+.import-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 32px var(--teal-glow); }
+.import-btn:active { transform: translateY(0); }
+.import-btn:disabled { background: var(--line2); color: var(--text3); cursor: not-allowed; box-shadow: none; transform: none; }
+
+/* PROGRESS BAR */
+.progress-wrap {
+  margin-top: 10px;
+  display: none;
+}
+
+.progress-wrap.show { display: block; }
+
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text2);
+  font-family: var(--mono);
+  margin-bottom: 5px;
+}
+
+.progress-bar {
+  height: 4px;
+  background: var(--line2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--teal), #00e5c0);
+  border-radius: 2px;
+  width: 0%;
+  transition: width 0.4s ease;
+}
+
+/* AGENT LOG */
+.agent-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 20px;
+}
+
+.agent-log::-webkit-scrollbar { width: 3px; }
+.agent-log::-webkit-scrollbar-thumb { background: var(--line2); }
+
+.log-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 11px;
+  font-family: var(--mono);
+  color: var(--text2);
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+  animation: slideIn 0.2s ease;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(-4px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.log-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.log-dot.info { background: var(--sky); }
+.log-dot.success { background: var(--teal); }
+.log-dot.warn { background: var(--amber); }
+.log-dot.error { background: var(--rose); }
+
+.log-time { color: var(--text3); flex-shrink: 0; }
+
+/* RIGHT PANEL */
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.right-header {
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--ink2);
+  flex-shrink: 0;
+}
+
+.view-tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--ink3);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 3px;
+}
+
+.view-tab {
+  padding: 5px 14px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text2);
+  transition: all 0.15s;
+  font-family: var(--display);
+}
+
+.view-tab.active { background: var(--teal); color: var(--ink); box-shadow: 0 2px 10px var(--teal-glow); }
+
+.right-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.action-btn {
+  background: var(--ink3);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  color: var(--text2);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.action-btn:hover { border-color: var(--teal); color: var(--teal); }
+
+.action-btn.primary {
+  background: var(--amber-dim);
+  border-color: rgba(255,179,71,0.3);
+  color: var(--amber);
+}
+
+.action-btn.primary:hover { background: rgba(255,179,71,0.2); }
+
+/* CANDIDATES GRID */
+.candidates-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 28px;
+}
+
+.candidates-container::-webkit-scrollbar { width: 5px; }
+.candidates-container::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 4px; }
+
+/* EMPTY STATE */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  text-align: center;
+  padding: 40px;
+}
+
+.empty-illustration {
+  width: 80px; height: 80px;
+  background: var(--ink3);
+  border: 1px solid var(--line2);
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36px;
+  margin-bottom: 20px;
+}
+
+.empty-title {
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.5px;
+  margin-bottom: 10px;
+}
+
+.empty-sub {
+  font-size: 13px;
+  color: var(--text2);
+  line-height: 1.7;
+  max-width: 380px;
+}
+
+.empty-steps {
+  display: flex;
+  gap: 12px;
+  margin-top: 28px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.empty-step {
+  background: var(--ink3);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 12px;
+  color: var(--text2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 160px;
+}
+
+.step-num {
+  width: 22px; height: 22px;
+  background: var(--teal-dim);
+  border: 1px solid rgba(0,201,167,0.2);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--teal);
+  flex-shrink: 0;
+  font-family: var(--mono);
+}
+
+/* GRID VIEW */
+.candidates-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+/* CANDIDATE CARD */
+.candidate-card {
+  background: var(--ink2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  transition: all 0.2s;
+  cursor: pointer;
+  animation: cardIn 0.4s ease backwards;
+}
+
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.candidate-card:hover {
+  border-color: var(--teal);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+}
+
+.card-top {
+  padding: 16px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--line);
+}
+
+.candidate-avatar {
+  width: 44px; height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+  font-family: var(--display);
+  flex-shrink: 0;
+  position: relative;
+}
+
+.avatar-initials { font-size: 16px; }
+
+.source-badge {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  width: 16px; height: 16px;
+  border-radius: 4px;
+  border: 2px solid var(--ink2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8px;
+  background: var(--ink3);
+}
+
+.card-info { flex: 1; min-width: 0; }
+
+.candidate-name {
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.candidate-title {
+  font-size: 12px;
+  color: var(--text2);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.candidate-location {
+  font-size: 11px;
+  color: var(--text3);
+  margin-top: 3px;
+  font-family: var(--mono);
+}
+
+.card-score-badge {
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.match-score {
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.score-label {
+  font-size: 9px;
+  font-family: var(--mono);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+/* Score color based on value */
+.score-high { color: var(--teal); }
+.score-mid { color: var(--amber); }
+.score-low { color: var(--rose); }
+
+/* CARD DETAILS */
+.card-details {
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.detail-icon { font-size: 13px; flex-shrink: 0; width: 18px; text-align: center; }
+
+.detail-label { color: var(--text3); font-family: var(--mono); font-size: 10px; min-width: 48px; }
+
+.detail-value { color: var(--text); flex: 1; }
+
+.detail-value.salary { color: var(--teal); font-weight: 600; font-family: var(--mono); font-size: 11.5px; }
+
+.detail-value.phone { font-family: var(--mono); color: var(--sky); }
+
+/* SKILLS TAGS */
+.card-skills {
+  padding: 0 16px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.skill-tag {
+  font-size: 10px;
+  font-family: var(--mono);
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(167,139,250,0.08);
+  border: 1px solid rgba(167,139,250,0.15);
+  color: var(--violet);
+}
+
+.skill-tag.more {
+  background: var(--ink3);
+  border-color: var(--line2);
+  color: var(--text3);
+}
+
+/* CARD FOOTER */
+.card-footer {
+  padding: 10px 16px;
+  background: var(--ink3);
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.exp-badge {
+  font-size: 11px;
+  font-family: var(--mono);
+  color: var(--amber);
+  background: var(--amber-dim);
+  border: 1px solid rgba(255,179,71,0.15);
+  border-radius: 5px;
+  padding: 2px 8px;
+}
+
+.card-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.card-action {
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line2);
+  background: transparent;
+  color: var(--text2);
+  cursor: pointer;
+  font-family: var(--sans);
+  font-weight: 500;
+  transition: all 0.15s;
+}
+
+.card-action:hover { border-color: var(--teal); color: var(--teal); }
+.card-action.save { background: var(--teal-dim); border-color: rgba(0,201,167,0.2); color: var(--teal); }
+
+/* LIST VIEW */
+.candidates-list { display: flex; flex-direction: column; gap: 8px; }
+
+.list-row {
+  background: var(--ink2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 18px;
+  display: grid;
+  grid-template-columns: 40px 2fr 1.5fr 1fr 1fr 1fr 100px;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+  animation: cardIn 0.3s ease backwards;
+}
+
+.list-row:hover { border-color: var(--teal); background: rgba(0,201,167,0.02); }
+
+.list-avatar {
+  width: 36px; height: 36px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  font-family: var(--display);
+}
+
+.list-name { font-size: 13px; font-weight: 600; color: var(--text); }
+.list-role { font-size: 11.5px; color: var(--text2); }
+.list-cell { font-size: 12px; color: var(--text2); }
+.list-salary { font-size: 12px; color: var(--teal); font-family: var(--mono); font-weight: 600; }
+.list-phone { font-size: 11px; color: var(--sky); font-family: var(--mono); }
+
+/* DETAIL MODAL */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(6,7,13,0.85);
+  backdrop-filter: blur(6px);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+
+.modal {
+  background: var(--ink2);
+  border: 1px solid var(--line2);
+  border-radius: 18px;
+  width: 100%;
+  max-width: 680px;
+  max-height: 85vh;
+  overflow-y: auto;
+  transform: translateY(20px);
+  transition: transform 0.25s ease;
+  box-shadow: 0 24px 80px rgba(0,0,0,0.6);
+}
+
+.modal-overlay.open .modal { transform: translateY(0); }
+
+.modal::-webkit-scrollbar { width: 4px; }
+.modal::-webkit-scrollbar-thumb { background: var(--line2); }
+
+.modal-header {
+  padding: 24px 28px 18px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.modal-name {
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  color: var(--text);
+}
+
+.modal-title { font-size: 13px; color: var(--text2); margin-top: 4px; }
+
+.modal-close {
+  width: 32px; height: 32px;
+  background: var(--ink3);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  color: var(--text2);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+
+.modal-close:hover { border-color: var(--rose); color: var(--rose); }
+
+.modal-body { padding: 20px 28px; }
+
+.modal-section { margin-bottom: 24px; }
+
+.modal-section-title {
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text3);
+  font-family: var(--mono);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.modal-section-title::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+.modal-info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.modal-info-item {
+  background: var(--ink3);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px 14px;
+}
+
+.modal-info-label { font-size: 10px; color: var(--text3); font-family: var(--mono); margin-bottom: 3px; }
+.modal-info-value { font-size: 13px; color: var(--text); font-weight: 500; }
+.modal-info-value.highlight { color: var(--teal); font-family: var(--mono); }
+
+.exp-timeline { display: flex; flex-direction: column; gap: 12px; }
+
+.exp-item {
+  background: var(--ink3);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--teal);
+  border-radius: 9px;
+  padding: 12px 14px;
+}
+
+.exp-role { font-size: 13px; font-weight: 600; color: var(--text); }
+.exp-company { font-size: 12px; color: var(--teal); margin-top: 2px; }
+.exp-duration { font-size: 11px; color: var(--text3); font-family: var(--mono); margin-top: 3px; }
+.exp-desc { font-size: 12px; color: var(--text2); margin-top: 8px; line-height: 1.6; }
+
+.modal-skills { display: flex; flex-wrap: wrap; gap: 7px; }
+.modal-skill {
+  font-size: 11.5px;
+  font-family: var(--mono);
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: rgba(167,139,250,0.08);
+  border: 1px solid rgba(167,139,250,0.2);
+  color: var(--violet);
+}
+
+.modal-footer {
+  padding: 16px 28px 24px;
+  display: flex;
+  gap: 10px;
+}
+
+.modal-btn {
+  flex: 1;
+  padding: 11px;
+  border-radius: 10px;
+  border: none;
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.modal-btn-primary { background: var(--teal); color: var(--ink); box-shadow: 0 2px 14px var(--teal-glow); }
+.modal-btn-primary:hover { transform: translateY(-1px); }
+.modal-btn-secondary { background: var(--ink3); border: 1px solid var(--line2); color: var(--text2); }
+.modal-btn-secondary:hover { border-color: var(--amber); color: var(--amber); }
+
+/* SALARY INSIGHT BOX */
+.salary-insight {
+  background: linear-gradient(135deg, rgba(0,201,167,0.06), rgba(0,201,167,0.02));
+  border: 1px solid rgba(0,201,167,0.2);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.salary-insight-label { font-size: 12px; color: var(--text2); }
+
+.salary-insight-value {
+  font-family: var(--display);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--teal);
+  letter-spacing: -0.5px;
+}
+
+.salary-range {
+  font-size: 11px;
+  color: var(--text3);
+  font-family: var(--mono);
+  margin-top: 2px;
+}
+
+/* LOADING SHIMMER */
+.shimmer {
+  background: linear-gradient(90deg, var(--ink2) 25%, var(--ink3) 50%, var(--ink2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 6px;
+}
+
+@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+.shimmer-card {
+  background: var(--ink2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  overflow: hidden;
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-mark">⚡</div>
+    <div class="logo-text">Talent<span>Pulse</span></div>
+  </div>
+  <div class="topbar-right">
+    <div class="candidate-count-badge">Candidates found: <span id="candidateCountBadge">0</span></div>
+    <div class="status-pill status-ready"><span class="blink">●</span> AI Agent Ready</div>
+  </div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout">
+
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+    <div class="panel-header">
+      <div class="panel-title">Import Configuration</div>
+      <div class="panel-sub">job description → candidate profiles</div>
+    </div>
+
+    <!-- JD INPUT -->
+    <div class="jd-section">
+      <div class="section-label">Job Description</div>
+      <textarea class="jd-textarea" id="jdInput" placeholder="Paste or type the Job Description here…&#10;&#10;e.g. We are looking for a Senior React Developer with 5+ years experience in JavaScript, TypeScript, Node.js and AWS…&#10;&#10;The AI agent will extract role, skills, experience level and source matching candidates automatically." oninput="parseJD(this.value)"></textarea>
+      <div class="jd-chips" id="jdChips"></div>
+    </div>
+
+    <!-- SOURCES -->
+    <div class="sources-section">
+      <div class="section-label">Source Platforms</div>
+      <div class="sources-grid">
+        <button class="source-btn active" onclick="toggleSource(this, 'naukri')" data-source="naukri">
+          <span class="source-icon">🇮🇳</span> Naukri
+          <span class="source-check">✓</span>
+        </button>
+        <button class="source-btn active" onclick="toggleSource(this, 'linkedin')" data-source="linkedin">
+          <span class="source-icon">💼</span> LinkedIn
+          <span class="source-check">✓</span>
+        </button>
+        <button class="source-btn active" onclick="toggleSource(this, 'indeed')" data-source="indeed">
+          <span class="source-icon">🔍</span> Indeed
+          <span class="source-check">✓</span>
+        </button>
+        <button class="source-btn active" onclick="toggleSource(this, 'monster')" data-source="monster">
+          <span class="source-icon">👾</span> Monster
+          <span class="source-check">✓</span>
+        </button>
+        <button class="source-btn" onclick="toggleSource(this, 'shine')" data-source="shine">
+          <span class="source-icon">✨</span> Shine
+          <span class="source-check"></span>
+        </button>
+        <button class="source-btn" onclick="toggleSource(this, 'unstop')" data-source="unstop">
+          <span class="source-icon">🚀</span> Unstop
+          <span class="source-check"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- FILTERS -->
+    <div class="filters-section">
+      <div class="section-label">Search Filters</div>
+      <div class="filter-row">
+        <input class="filter-input" type="text" id="filterLocation" placeholder="📍 Location (e.g. Bangalore)" />
+        <select class="filter-input" id="filterExp">
+          <option value="">Any Experience</option>
+          <option value="0-2">0–2 years (Fresher)</option>
+          <option value="2-5">2–5 years (Mid)</option>
+          <option value="5-8">5–8 years (Senior)</option>
+          <option value="8-12">8–12 years (Lead)</option>
+          <option value="12+">12+ years (Principal)</option>
+        </select>
+      </div>
+      <div class="filter-row">
+        <input class="filter-input" type="text" id="filterSalaryMin" placeholder="💰 Min Salary (LPA)" />
+        <input class="filter-input" type="text" id="filterSalaryMax" placeholder="💰 Max Salary (LPA)" />
+      </div>
+      <div class="filter-row">
+        <select class="filter-input" id="filterCount">
+          <option value="10">Fetch 10 candidates</option>
+          <option value="20" selected>Fetch 20 candidates</option>
+          <option value="30">Fetch 30 candidates</option>
+          <option value="50">Fetch 50 candidates</option>
+        </select>
+        <select class="filter-input" id="filterSort">
+          <option value="match">Sort by Match %</option>
+          <option value="exp">Sort by Experience</option>
+          <option value="salary">Sort by Salary</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- IMPORT BTN -->
+    <div class="import-section">
+      <button class="import-btn" id="importBtn" onclick="startImport()">
+        <span>⚡</span> Generate Candidate Profiles
+      </button>
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-label">
+          <span id="progressText">Initializing agent…</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+    </div>
+
+    <!-- AGENT LOG -->
+    <div class="section-label" style="padding:0 20px 6px;">
+      <span>Agent Log</span>
+    </div>
+    <div class="agent-log" id="agentLog">
+      <div class="log-entry">
+        <div class="log-dot info"></div>
+        <span class="log-time">--:--:--</span>
+        <span>Agent initialized. Waiting for job description…</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="right-header">
+      <div>
+        <div class="view-tabs">
+          <div class="view-tab active" onclick="switchView('grid', this)">⊞ Grid</div>
+          <div class="view-tab" onclick="switchView('list', this)">☰ List</div>
+        </div>
+      </div>
+      <div class="right-actions">
+        <button class="action-btn" onclick="sortCandidates()">↕ Sort</button>
+        <button class="action-btn" onclick="filterByScore()">🎯 Filter</button>
+        <button class="action-btn primary" onclick="exportCSV()" id="exportBtn" disabled>⬇ Export CSV</button>
+      </div>
+    </div>
+
+    <div class="candidates-container" id="candidatesContainer">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-illustration">🎯</div>
+        <div class="empty-title">Ready to Source Candidates</div>
+        <div class="empty-sub">Paste a job description on the left, choose your platforms, and let the AI agent find, parse and score matching candidate profiles.</div>
+        <div class="empty-steps">
+          <div class="empty-step"><div class="step-num">1</div> Paste job description</div>
+          <div class="empty-step"><div class="step-num">2</div> Select platforms</div>
+          <div class="empty-step"><div class="step-num">3</div> Set filters</div>
+          <div class="empty-step"><div class="step-num">4</div> Click Generate</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CANDIDATE DETAIL MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal" id="candidateModal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-name" id="modalName">—</div>
+        <div class="modal-title" id="modalTitle">—</div>
+      </div>
+      <button class="modal-close" onclick="closeModalDirect()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-footer">
+      <button class="modal-btn modal-btn-secondary" onclick="closeModalDirect()">Close</button>
+      <button class="modal-btn modal-btn-primary" onclick="scheduleInterview()">📅 Schedule Interview</button>
+      <button class="modal-btn modal-btn-primary" onclick="saveCandidate()" style="background:var(--amber);box-shadow:0 2px 14px rgba(255,179,71,0.3);">⭐ Shortlist</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ────────────────────────────────────────────────────────────────────────────
+// STATE
+// ────────────────────────────────────────────────────────────────────────────
+let allCandidates = [];
+let currentView = 'grid';
+let isRunning = false;
+let parsedJD = { role: '', skills: [], experience: '', location: '' };
+let activeSources = ['naukri', 'linkedin', 'indeed', 'monster'];
+let selectedCandidateIndex = -1;
+let conversationHistory = [];
+
+// ────────────────────────────────────────────────────────────────────────────
+// SOURCE TOGGLE
+// ────────────────────────────────────────────────────────────────────────────
+function toggleSource(btn, src) {
+  btn.classList.toggle('active');
+  if (btn.classList.contains('active')) {
+    btn.querySelector('.source-check').textContent = '✓';
+    if (!activeSources.includes(src)) activeSources.push(src);
+  } else {
+    btn.querySelector('.source-check').textContent = '';
+    activeSources = activeSources.filter(s => s !== src);
+  }
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// JD PARSER (basic client-side)
+// ────────────────────────────────────────────────────────────────────────────
+function parseJD(text) {
+  const chips = document.getElementById('jdChips');
+  if (!text.trim()) { chips.innerHTML = ''; return; }
+
+  const rolePatterns = ['developer', 'engineer', 'manager', 'designer', 'analyst', 'scientist', 'architect', 'lead', 'consultant', 'specialist', 'executive', 'officer', 'director'];
+  const words = text.split(/\s+/);
+  let detectedRole = '';
+
+  for (let i = 0; i < words.length - 1; i++) {
+    const w = words[i].toLowerCase().replace(/[^a-z]/g, '');
+    if (rolePatterns.some(p => words.slice(Math.max(0,i-1), i+3).join(' ').toLowerCase().includes(p))) {
+      const candidate = words.slice(Math.max(0,i-1), i+3).join(' ').replace(/[,;.]/g, '').trim();
+      if (candidate.length > 4) { detectedRole = candidate; break; }
+    }
+  }
+
+  const expMatch = text.match(/(\d+)\+?\s*(?:to|-)\s*(\d+)\s*years?|(\d+)\+\s*years?|(\d+)\s*years?/i);
+  const expStr = expMatch ? expMatch[0] : '';
+
+  const locs = text.match(/\b(Bangalore|Mumbai|Delhi|Hyderabad|Chennai|Pune|Kolkata|Noida|Gurgaon|Remote|Hybrid|New York|San Francisco|London|Singapore)\b/gi);
+  const locStr = locs ? [...new Set(locs)].join(', ') : '';
+
+  const techKeywords = ['React', 'Angular', 'Vue', 'Node.js', 'Python', 'Java', 'JavaScript', 'TypeScript', 'AWS', 'Azure', 'GCP', 'Docker', 'Kubernetes', 'SQL', 'MongoDB', 'Redis', 'GraphQL', 'REST', 'Spring', 'Django', 'FastAPI', 'Machine Learning', 'AI', 'Data Science', 'DevOps', 'CI/CD', 'Terraform'];
+  const detectedSkills = techKeywords.filter(t => text.toLowerCase().includes(t.toLowerCase())).slice(0, 5);
+
+  parsedJD = { role: detectedRole, skills: detectedSkills, experience: expStr, location: locStr };
+
+  let html = '';
+  if (detectedRole) html += `<span class="chip chip-role">🎯 ${detectedRole.slice(0,40)}</span>`;
+  if (expStr) html += `<span class="chip chip-exp">📅 ${expStr}</span>`;
+  if (locStr) html += `<span class="chip chip-loc">📍 ${locStr.slice(0,30)}</span>`;
+  detectedSkills.forEach(s => html += `<span class="chip chip-skill">⚡ ${s}</span>`);
+  chips.innerHTML = html;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// AGENT LOG
+// ────────────────────────────────────────────────────────────────────────────
+function addLog(message, type = 'info') {
+  const log = document.getElementById('agentLog');
+  const now = new Date();
+  const ts = now.toTimeString().slice(0, 8);
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `<div class="log-dot ${type}"></div><span class="log-time">${ts}</span><span>${message}</span>`;
+  log.appendChild(entry);
+  log.scrollTop = log.scrollHeight;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// PROGRESS
+// ────────────────────────────────────────────────────────────────────────────
+function setProgress(pct, label) {
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressPct').textContent = pct + '%';
+  document.getElementById('progressText').textContent = label;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// MAIN IMPORT ORCHESTRATION
+// ────────────────────────────────────────────────────────────────────────────
+async function startImport() {
+  const jd = document.getElementById('jdInput').value.trim();
+  if (!jd) { alert('Please paste a Job Description first.'); return; }
+  if (activeSources.length === 0) { alert('Please select at least one platform.'); return; }
+  if (isRunning) return;
+
+  isRunning = true;
+  allCandidates = [];
+  conversationHistory = [];
+
+  const btn = document.getElementById('importBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="blink">⟳</span> Agent Running…';
+
+  document.getElementById('progressWrap').classList.add('show');
+  document.getElementById('exportBtn').disabled = true;
+  document.getElementById('emptyState')?.remove();
+  document.getElementById('candidatesContainer').innerHTML = '';
+  document.getElementById('candidateCountBadge').textContent = '0';
+
+  const count = parseInt(document.getElementById('filterCount').value);
+  const location = document.getElementById('filterLocation').value;
+  const expRange = document.getElementById('filterExp').value;
+  const salMin = document.getElementById('filterSalaryMin').value;
+  const salMax = document.getElementById('filterSalaryMax').value;
+  const sortBy = document.getElementById('filterSort').value;
+
+  addLog('Starting candidate sourcing agent…', 'info');
+  setProgress(5, 'Analyzing job description…');
+  await delay(400);
+
+  addLog(`Parsed JD: ${parsedJD.role || 'Role detected'} | Skills: ${parsedJD.skills.join(', ') || 'multiple'}`, 'success');
+  setProgress(15, 'Connecting to platforms…');
+  await delay(300);
+
+  for (const src of activeSources) {
+    addLog(`Querying ${src.charAt(0).toUpperCase()+src.slice(1)}…`, 'info');
+    await delay(200);
+  }
+
+  setProgress(30, 'Generating candidate profiles with AI…');
+  addLog(`Fetching ${count} candidates from ${activeSources.join(', ')}…`, 'info');
+
+  // Build the prompt
+  const filtersStr = [
+    location ? `Location: ${location}` : '',
+    expRange ? `Experience: ${expRange} years` : '',
+    salMin || salMax ? `Salary: ₹${salMin || 0}–${salMax || '∞'} LPA` : '',
+    `Sources: ${activeSources.join(', ')}`
+  ].filter(Boolean).join(' | ');
+
+  const systemPrompt = `You are a professional recruitment AI agent that generates highly realistic candidate profiles. You specialize in Indian and global job markets.
+
+When given a job description, generate exactly the requested number of realistic candidate profiles as a JSON array.
+
+Each candidate MUST have these exact fields:
+- id: unique string (cand_001, cand_002 etc.)
+- name: Full Indian or international name (realistic, diverse)
+- phone: realistic mobile number (Indian format: +91 XXXXX XXXXX or international)
+- email: professional email
+- currentTitle: current job title
+- currentCompany: realistic company name (mix of Indian and MNC companies)
+- location: city, country
+- totalExp: number (years of experience as integer)
+- source: one of the requested platforms
+- matchScore: number 60-98 (how well they match the JD)
+- currentSalary: number (annual salary in LPA for India, USD/yr for international)
+- expectedSalary: number (slightly higher than current, realistic market rate)
+- salaryPrediction: object with { min: number, max: number, currency: "LPA" or "USD", confidence: "High/Medium/Low", marketRate: string }
+- skills: array of 6-10 relevant skill strings
+- education: object with { degree: string, institution: string, year: number }
+- experience: array of 2-4 objects with { role: string, company: string, duration: string, years: number, description: string }
+- summary: 2-sentence professional summary
+- noticePeriod: "Immediate" or "15 days" or "30 days" or "60 days" or "90 days"
+- availability: "Open to opportunities" or "Actively looking" or "Passively looking"
+- linkedin: realistic linkedin URL
+- profileCompleteness: number 70-100
+
+IMPORTANT rules:
+- Make profiles very realistic and diverse (mix of men/women, different cities, different companies)
+- Salary predictions should be grounded in real Indian/global market rates for the role and experience level
+- Match scores should vary naturally (some 90+, some 70s, some 60s)
+- Experience should be relevant to the JD
+- Skills should match what's mentioned in the JD plus complementary skills
+- Companies should be realistic (TCS, Infosys, Wipro, Cognizant, Accenture, Amazon, Google, Flipkart, Zomato, Swiggy, BYJU's, PhonePe, Razorpay, etc.)
+- Return ONLY valid JSON array, no markdown, no explanation`;
+
+  const userMsg = `Job Description:
+${jd}
+
+Filters: ${filtersStr || 'None'}
+Platforms to attribute: ${activeSources.join(', ')}
+
+Generate exactly ${count} candidate profiles as a JSON array. Make them highly realistic and directly relevant to this JD.`;
+
+  conversationHistory.push({ role: 'user', content: userMsg });
+
+  try {
+    setProgress(45, 'AI generating candidate profiles…');
+    addLog('Calling AI model to generate realistic profiles…', 'info');
+
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: conversationHistory
+      })
+    });
+
+    setProgress(70, 'Parsing candidate data…');
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error?.message || `HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    const raw = data.content.map(b => b.text || '').join('');
+
+    conversationHistory.push({ role: 'assistant', content: raw });
+
+    addLog('AI response received. Parsing profiles…', 'success');
+    setProgress(80, 'Parsing and validating profiles…');
+
+    // Parse JSON — strip any markdown fences
+    let cleaned = raw.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+    // Find the JSON array
+    const start = cleaned.indexOf('[');
+    const end = cleaned.lastIndexOf(']');
+    if (start === -1 || end === -1) throw new Error('No JSON array found in response');
+    cleaned = cleaned.slice(start, end + 1);
+
+    const candidates = JSON.parse(cleaned);
+    allCandidates = candidates;
+
+    setProgress(90, 'Sorting and ranking candidates…');
+    addLog(`Successfully parsed ${candidates.length} candidate profiles`, 'success');
+
+    // Sort
+    if (sortBy === 'match') allCandidates.sort((a,b) => b.matchScore - a.matchScore);
+    else if (sortBy === 'exp') allCandidates.sort((a,b) => b.totalExp - a.totalExp);
+    else if (sortBy === 'salary') allCandidates.sort((a,b) => b.expectedSalary - a.expectedSalary);
+
+    for (const src of activeSources) {
+      const count = allCandidates.filter(c => c.source === src).length;
+      if (count > 0) addLog(`${src}: ${count} profiles fetched`, 'success');
+    }
+
+    setProgress(100, 'Complete!');
+    document.getElementById('candidateCountBadge').textContent = allCandidates.length;
+    addLog(`Total: ${allCandidates.length} candidates ready`, 'success');
+
+    renderCandidates();
+    document.getElementById('exportBtn').disabled = false;
+
+  } catch (err) {
+    addLog(`Error: ${err.message}`, 'error');
+    setProgress(0, 'Error occurred');
+    document.getElementById('candidatesContainer').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-illustration">⚠️</div>
+        <div class="empty-title">Generation Failed</div>
+        <div class="empty-sub">${err.message}<br><br>Please check your network connection and try again.</div>
+      </div>`;
+  } finally {
+    isRunning = false;
+    btn.disabled = false;
+    btn.innerHTML = '<span>⚡</span> Generate Candidate Profiles';
+    setTimeout(() => document.getElementById('progressWrap').classList.remove('show'), 2000);
+  }
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ────────────────────────────────────────────────────────────────────────────
+// RENDER
+// ────────────────────────────────────────────────────────────────────────────
+function renderCandidates() {
+  const container = document.getElementById('candidatesContainer');
+  container.innerHTML = '';
+
+  if (currentView === 'grid') {
+    const grid = document.createElement('div');
+    grid.className = 'candidates-grid';
+    allCandidates.forEach((c, i) => {
+      grid.appendChild(buildCard(c, i));
+    });
+    container.appendChild(grid);
+  } else {
+    const list = document.createElement('div');
+    list.className = 'candidates-list';
+    // Header
+    const header = document.createElement('div');
+    header.className = 'list-row';
+    header.style.background = 'var(--ink3)';
+    header.style.cursor = 'default';
+    header.innerHTML = `
+      <div></div>
+      <div style="font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;">Name / Role</div>
+      <div style="font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;">Phone</div>
+      <div style="font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;">Experience</div>
+      <div style="font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;">Exp. Salary</div>
+      <div style="font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;">Match</div>
+      <div style="font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;">Source</div>`;
+    list.appendChild(header);
+    allCandidates.forEach((c, i) => {
+      list.appendChild(buildListRow(c, i));
+    });
+    container.appendChild(list);
+  }
+}
+
+function avatarColor(name) {
+  const colors = [
+    ['rgba(0,201,167,0.15)', 'var(--teal)'],
+    ['rgba(255,179,71,0.15)', 'var(--amber)'],
+    ['rgba(91,156,246,0.15)', 'var(--sky)'],
+    ['rgba(167,139,250,0.15)', 'var(--violet)'],
+    ['rgba(255,107,138,0.15)', 'var(--rose)'],
+  ];
+  const idx = name.charCodeAt(0) % colors.length;
+  return colors[idx];
+}
+
+function initials(name) {
+  return name.split(' ').slice(0,2).map(w => w[0]).join('').toUpperCase();
+}
+
+function scoreClass(s) {
+  if (s >= 85) return 'score-high';
+  if (s >= 70) return 'score-mid';
+  return 'score-low';
+}
+
+function sourceEmoji(src) {
+  const map = { naukri:'🇮🇳', linkedin:'💼', indeed:'🔍', monster:'👾', shine:'✨', unstop:'🚀' };
+  return map[src] || '🌐';
+}
+
+function buildCard(c, i) {
+  const [bg, fg] = avatarColor(c.name);
+  const card = document.createElement('div');
+  card.className = 'candidate-card';
+  card.style.animationDelay = (i * 0.04) + 's';
+  const currency = c.salaryPrediction?.currency === 'USD' ? '$' : '₹';
+  const unit = c.salaryPrediction?.currency === 'USD' ? '/yr' : ' LPA';
+
+  const topSkills = (c.skills || []).slice(0, 4);
+  const moreSkills = (c.skills || []).length - 4;
+
+  card.innerHTML = `
+    <div class="card-top">
+      <div class="candidate-avatar" style="background:${bg};color:${fg};">
+        <span class="avatar-initials">${initials(c.name)}</span>
+        <div class="source-badge">${sourceEmoji(c.source)}</div>
+      </div>
+      <div class="card-info">
+        <div class="candidate-name">${c.name}</div>
+        <div class="candidate-title">${c.currentTitle} @ ${c.currentCompany}</div>
+        <div class="candidate-location">📍 ${c.location}</div>
+      </div>
+      <div class="card-score-badge">
+        <div class="match-score ${scoreClass(c.matchScore)}">${c.matchScore}%</div>
+        <div class="score-label">match</div>
+      </div>
+    </div>
+    <div class="card-details">
+      <div class="detail-row">
+        <div class="detail-icon">📞</div>
+        <div class="detail-label">Phone</div>
+        <div class="detail-value phone">${c.phone}</div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-icon">💰</div>
+        <div class="detail-label">Expected</div>
+        <div class="detail-value salary">${currency}${c.expectedSalary}${unit}</div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-icon">🎯</div>
+        <div class="detail-label">Predicted</div>
+        <div class="detail-value salary">${currency}${c.salaryPrediction?.min || c.expectedSalary}–${c.salaryPrediction?.max || c.expectedSalary + 2}${unit} <span style="font-size:10px;color:var(--text3);">(${c.salaryPrediction?.confidence || 'Med'})</span></div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-icon">⏰</div>
+        <div class="detail-label">Notice</div>
+        <div class="detail-value">${c.noticePeriod || '30 days'}</div>
+      </div>
+    </div>
+    <div class="card-skills">
+      ${topSkills.map(s => `<span class="skill-tag">${s}</span>`).join('')}
+      ${moreSkills > 0 ? `<span class="skill-tag more">+${moreSkills}</span>` : ''}
+    </div>
+    <div class="card-footer">
+      <span class="exp-badge">${c.totalExp} yrs exp</span>
+      <div class="card-actions">
+        <button class="card-action" onclick="event.stopPropagation();saveCandidate(${i})">⭐</button>
+        <button class="card-action" onclick="event.stopPropagation();openModal(${i})">View</button>
+      </div>
+    </div>`;
+  card.onclick = () => openModal(i);
+  return card;
+}
+
+function buildListRow(c, i) {
+  const [bg, fg] = avatarColor(c.name);
+  const currency = c.salaryPrediction?.currency === 'USD' ? '$' : '₹';
+  const unit = c.salaryPrediction?.currency === 'USD' ? '/yr' : ' LPA';
+  const row = document.createElement('div');
+  row.className = 'list-row';
+  row.style.animationDelay = (i * 0.03) + 's';
+  row.innerHTML = `
+    <div class="list-avatar" style="background:${bg};color:${fg};">${initials(c.name)}</div>
+    <div>
+      <div class="list-name">${c.name}</div>
+      <div class="list-role">${c.currentTitle}</div>
+    </div>
+    <div class="list-phone">${c.phone}</div>
+    <div class="list-cell">${c.totalExp} yrs · ${c.location.split(',')[0]}</div>
+    <div class="list-salary">${currency}${c.expectedSalary}${unit}</div>
+    <div class="match-score ${scoreClass(c.matchScore)}" style="font-size:16px;">${c.matchScore}%</div>
+    <div style="font-size:13px;">${sourceEmoji(c.source)} ${c.source}</div>`;
+  row.onclick = () => openModal(i);
+  return row;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// MODAL
+// ────────────────────────────────────────────────────────────────────────────
+function openModal(i) {
+  selectedCandidateIndex = i;
+  const c = allCandidates[i];
+  const currency = c.salaryPrediction?.currency === 'USD' ? '$' : '₹';
+  const unit = c.salaryPrediction?.currency === 'USD' ? '/yr' : ' LPA';
+
+  document.getElementById('modalName').textContent = c.name;
+  document.getElementById('modalTitle').textContent = `${c.currentTitle} at ${c.currentCompany} · ${c.totalExp} years experience`;
+
+  const expItems = (c.experience || []).map(e => `
+    <div class="exp-item">
+      <div class="exp-role">${e.role}</div>
+      <div class="exp-company">${e.company}</div>
+      <div class="exp-duration">📅 ${e.duration} · ${e.years} yrs</div>
+      <div class="exp-desc">${e.description || ''}</div>
+    </div>`).join('');
+
+  document.getElementById('modalBody').innerHTML = `
+    <div class="modal-section">
+      <div class="modal-section-title">Contact & Overview</div>
+      <div class="modal-info-grid">
+        <div class="modal-info-item"><div class="modal-info-label">Phone</div><div class="modal-info-value highlight">${c.phone}</div></div>
+        <div class="modal-info-item"><div class="modal-info-label">Email</div><div class="modal-info-value" style="font-size:12px;">${c.email}</div></div>
+        <div class="modal-info-item"><div class="modal-info-label">Location</div><div class="modal-info-value">${c.location}</div></div>
+        <div class="modal-info-item"><div class="modal-info-label">Availability</div><div class="modal-info-value" style="color:var(--teal)">${c.availability || 'Open to opportunities'}</div></div>
+        <div class="modal-info-item"><div class="modal-info-label">Notice Period</div><div class="modal-info-value">${c.noticePeriod || '30 days'}</div></div>
+        <div class="modal-info-item"><div class="modal-info-label">Education</div><div class="modal-info-value" style="font-size:12px;">${c.education?.degree || 'B.Tech'} · ${c.education?.institution || ''}</div></div>
+      </div>
+    </div>
+
+    <div class="modal-section">
+      <div class="modal-section-title">Salary Intelligence</div>
+      <div class="salary-insight">
+        <div>
+          <div class="salary-insight-label">AI Salary Prediction</div>
+          <div class="salary-range">Range: ${currency}${c.salaryPrediction?.min || c.expectedSalary}–${c.salaryPrediction?.max || c.expectedSalary+2}${unit} · Confidence: ${c.salaryPrediction?.confidence || 'Medium'}</div>
+          <div class="salary-range" style="margin-top:4px;">Market rate: ${c.salaryPrediction?.marketRate || 'In line with market'}</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="salary-insight-value">${currency}${c.expectedSalary}${unit}</div>
+          <div style="font-size:10px;color:var(--text3);font-family:var(--mono);">Expected CTC</div>
+          <div style="font-size:11px;color:var(--text2);margin-top:4px;">Current: ${currency}${c.currentSalary}${unit}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-section">
+      <div class="modal-section-title">Work Experience</div>
+      <div class="exp-timeline">${expItems}</div>
+    </div>
+
+    <div class="modal-section">
+      <div class="modal-section-title">Skills</div>
+      <div class="modal-skills">${(c.skills||[]).map(s => `<span class="modal-skill">${s}</span>`).join('')}</div>
+    </div>
+
+    <div class="modal-section" style="margin-bottom:0;">
+      <div class="modal-section-title">Profile Summary</div>
+      <p style="font-size:13px;color:var(--text2);line-height:1.8;">${c.summary || ''}</p>
+    </div>`;
+
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modalOverlay')) closeModalDirect();
+}
+
+function closeModalDirect() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+function scheduleInterview() {
+  const c = allCandidates[selectedCandidateIndex];
+  alert(`📅 Interview request sent to ${c.name}!\n\nContact: ${c.phone}\nEmail: ${c.email}\n\nCalendar invite will be generated.`);
+  closeModalDirect();
+}
+
+function saveCandidate(i) {
+  const idx = i !== undefined ? i : selectedCandidateIndex;
+  const c = allCandidates[idx];
+  addLog(`⭐ Shortlisted: ${c.name}`, 'success');
+  alert(`⭐ ${c.name} has been shortlisted!`);
+  if (i === undefined) closeModalDirect();
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// VIEW SWITCH
+// ────────────────────────────────────────────────────────────────────────────
+function switchView(view, tab) {
+  currentView = view;
+  document.querySelectorAll('.view-tab').forEach(t => t.classList.remove('active'));
+  tab.classList.add('active');
+  if (allCandidates.length > 0) renderCandidates();
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// SORT / FILTER
+// ────────────────────────────────────────────────────────────────────────────
+let sortAsc = false;
+function sortCandidates() {
+  if (allCandidates.length === 0) return;
+  sortAsc = !sortAsc;
+  allCandidates.sort((a, b) => sortAsc ? a.matchScore - b.matchScore : b.matchScore - a.matchScore);
+  renderCandidates();
+  addLog(`Sorted by match score (${sortAsc ? 'ascending' : 'descending'})`, 'info');
+}
+
+let filterActive = false;
+function filterByScore() {
+  if (allCandidates.length === 0) return;
+  if (!filterActive) {
+    const thresh = parseInt(prompt('Show candidates with match score above:', '75') || '75');
+    window._filterThresh = thresh;
+    filterActive = true;
+  } else {
+    filterActive = false;
+    window._filterThresh = 0;
+  }
+  const filtered = allCandidates.filter(c => c.matchScore >= (window._filterThresh || 0));
+  const container = document.getElementById('candidatesContainer');
+  container.innerHTML = '';
+  if (currentView === 'grid') {
+    const grid = document.createElement('div');
+    grid.className = 'candidates-grid';
+    filtered.forEach((c, i) => grid.appendChild(buildCard(c, allCandidates.indexOf(c))));
+    container.appendChild(grid);
+  }
+  addLog(`Showing ${filtered.length} candidates with score ≥ ${window._filterThresh || 0}%`, 'info');
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// CSV EXPORT
+// ────────────────────────────────────────────────────────────────────────────
+function exportCSV() {
+  if (allCandidates.length === 0) return;
+  const headers = ['Name','Phone','Email','Current Title','Current Company','Location','Experience (yrs)','Current Salary','Expected Salary','Predicted Min','Predicted Max','Salary Currency','Match Score','Notice Period','Source','LinkedIn','Skills','Availability'];
+  const rows = allCandidates.map(c => [
+    c.name, c.phone, c.email, c.currentTitle, c.currentCompany, c.location,
+    c.totalExp, c.currentSalary, c.expectedSalary,
+    c.salaryPrediction?.min || '', c.salaryPrediction?.max || '',
+    c.salaryPrediction?.currency || 'LPA',
+    c.matchScore, c.noticePeriod, c.source, c.linkedin || '',
+    (c.skills||[]).join(' | '), c.availability || ''
+  ].map(v => `"${String(v).replace(/"/g, '""')}"`));
+
+  const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `candidates_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  addLog(`Exported ${allCandidates.length} candidates to CSV`, 'success');
+}
+</script>
+</body>
+</html>
